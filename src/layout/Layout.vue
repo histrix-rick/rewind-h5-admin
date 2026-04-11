@@ -22,9 +22,21 @@
             <el-icon><User /></el-icon>
             <template #title>用户管理</template>
           </el-menu-item>
-          <el-menu-item index="/daydream">
+          <el-menu-item index="/dream">
             <el-icon><Moon /></el-icon>
-            <template #title>白日梦管理</template>
+            <template #title>梦境管理</template>
+          </el-menu-item>
+          <el-menu-item index="/social">
+            <el-icon><Connection /></el-icon>
+            <template #title>社交管理</template>
+          </el-menu-item>
+          <el-menu-item index="/wallet">
+            <el-icon><Wallet /></el-icon>
+            <template #title>钱包管理</template>
+          </el-menu-item>
+          <el-menu-item index="/comment">
+            <el-icon><ChatDotRound /></el-icon>
+            <template #title>评论管理</template>
           </el-menu-item>
           <el-sub-menu index="cloud-storage">
             <template #title>
@@ -40,6 +52,44 @@
               <template #title>文件管理</template>
             </el-menu-item>
           </el-sub-menu>
+          <el-sub-menu index="finance">
+            <template #title>
+              <el-icon><Money /></el-icon>
+              <span>财务管理</span>
+            </template>
+            <el-menu-item index="/finance/reward-config">
+              <el-icon><Money /></el-icon>
+              <template #title>奖励配置</template>
+            </el-menu-item>
+            <el-menu-item index="/finance/report">
+              <el-icon><DataLine /></el-icon>
+              <template #title>财务报表</template>
+            </el-menu-item>
+          </el-sub-menu>
+          <el-menu-item index="/notification">
+            <el-icon><Bell /></el-icon>
+            <template #title>通知管理</template>
+          </el-menu-item>
+          <el-menu-item index="/analysis">
+            <el-icon><DataAnalysis /></el-icon>
+            <template #title>数据分析</template>
+          </el-menu-item>
+          <el-menu-item index="/sysconfig">
+            <el-icon><Setting /></el-icon>
+            <template #title>系统配置</template>
+          </el-menu-item>
+          <el-menu-item index="/security">
+            <el-icon><Lock /></el-icon>
+            <template #title>安全与风控</template>
+          </el-menu-item>
+          <el-menu-item index="/admin">
+            <el-icon><Management /></el-icon>
+            <template #title>管理员与权限</template>
+          </el-menu-item>
+          <el-menu-item index="/ticket">
+            <el-icon><Service /></el-icon>
+            <template #title>工单与客服</template>
+          </el-menu-item>
         </el-menu>
       </el-aside>
 
@@ -94,12 +144,22 @@ import {
   HomeFilled,
   User,
   Moon,
+  ChatDotRound,
   Setting,
   Document,
   Fold,
   Expand,
   ArrowDown,
-  SwitchButton
+  SwitchButton,
+  Connection,
+  Wallet,
+  Money,
+  DataLine,
+  Bell,
+  DataAnalysis,
+  Lock,
+  Management,
+  Service
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 

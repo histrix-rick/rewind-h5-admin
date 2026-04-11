@@ -28,6 +28,10 @@ function addInterceptors(instance) {
 
   instance.interceptors.response.use(
     (response) => {
+      // 如果是blob类型响应（文件下载），直接返回
+      if (response.config.responseType === 'blob') {
+        return response.data
+      }
       const res = response.data
       if (res.code !== 200) {
         ElMessage.error(res.message || '请求失败')

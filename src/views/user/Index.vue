@@ -4,12 +4,55 @@
       <template #header>
         <div class="card-header">
           <span>用户管理</span>
+          <div class="header-actions">
+            <el-dropdown trigger="click">
+              <el-button type="success">
+                <el-icon><Download /></el-icon>
+                导出数据
+                <el-icon class="el-icon--right"><arrow-down /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="handleExport('today')">今天</el-dropdown-item>
+                  <el-dropdown-item @click="handleExport('week')">最近7天</el-dropdown-item>
+                  <el-dropdown-item @click="handleExport('month')">最近30天</el-dropdown-item>
+                  <el-dropdown-item @click="showExportDialog = true">自定义时间范围</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <el-button type="primary" link @click="loadStats">
+              <el-icon><Refresh /></el-icon>
+              刷新统计
+            </el-button>
+          </div>
         </div>
       </template>
 
+      <el-row :gutter="20" style="margin-bottom: 20px">
+        <el-col :span="6">
+          <el-statistic title="总用户数" :value="userStats.totalCount || 0" />
+        </el-col>
+        <el-col :span="6">
+          <el-statistic title="正常用户" :value="userStats.normalCount || 0" value-style="color: #67c23a" />
+        </el-col>
+        <el-col :span="6">
+          <el-statistic title="禁言用户" :value="userStats.mutedCount || 0" value-style="color: #e6a23c" />
+        </el-col>
+        <el-col :span="6">
+          <el-statistic title="封禁用户" :value="userStats.bannedCount || 0" value-style="color: #f56c6c" />
+        </el-col>
+      </el-row>
+
       <el-form :inline="true" :model="queryForm" class="search-form">
         <el-form-item label="关键词">
-          <el-input v-model="queryForm.keyword" placeholder="用户名/手机号/邮箱" clearable />
+          <el-input v-model="queryForm.keyword" placeholder="用户名/昵称/手机号" clearable />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="queryForm.status" placeholder="全部" clearable style="width: 120px">
+            <el-option label="正常" :value="'NORMAL'" />
+            <el-option label="禁言" :value="'MUTED'" />
+            <el-option label="封号" :value="'BANNED'" />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="handleSearch">
@@ -24,7 +67,12 @@
       </el-form>
 
       <el-table :data="userList" style="width: 100%" border v-loading="loading">
-        <el-table-column prop="id" label="ID" width="200" show-overflow-tooltip />
+        <el-table-column prop="id" label="ID" width="80" show-overflow-tooltip />
+        <el-table-column label="头像" width="80">
+          <template #default="{ row }">
+            <el-avatar :size="40" :src="row.avatarUrl" />
+          </template>
+        </el-table-column>
         <el-table-column prop="username" label="用户名" width="120" />
         <el-table-column prop="nickname" label="昵称" width="120" />
         <el-table-column prop="phoneNumber" label="手机号" width="130" />
@@ -41,27 +89,34 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column prop="dreamCount" label="梦境数" width="80" sortable />
+        <el-table-column prop="followerCount" label="粉丝数" width="80" sortable />
+        <el-table-column prop="followingCount" label="关注数" width="80" sortable />
+        <el-table-column label="注册时间" width="180">
+          <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column label="最后登录" width="180">
+          <template #default="{ row }">{{ formatDateTime(row.lastLoginTime) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleWallet(row)">
-              <el-icon><Wallet /></el-icon>
-              钱包
+            <el-button type="primary" link size="small" @click="handleView(row)">
+              <el-icon><View /></el-icon>
+              详情
             </el-button>
-            <el-dropdown v-if="row.status !== 3" @command="(cmd) => handleUpdateStatus(row, cmd)">
+            <el-dropdown @command="(cmd) => handleUpdateStatus(row, cmd)">
               <el-button type="warning" link size="small">
                 <el-icon><Setting /></el-icon>
                 操作
               </el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="2">禁言</el-dropdown-item>
-                  <el-dropdown-item command="3">封号</el-dropdown-item>
+                  <el-dropdown-item command="NORMAL" :disabled="row.status === 'NORMAL'">设为正常</el-dropdown-item>
+                  <el-dropdown-item command="MUTED" :disabled="row.status === 'MUTED'">禁言</el-dropdown-item>
+                  <el-dropdown-item command="BANNED" :disabled="row.status === 'BANNED'">封号</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
-            <el-button type="success" link size="small" v-else @click="handleUpdateStatus(row, 1)">
-              恢复
-            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -78,91 +133,122 @@
       />
     </el-card>
 
-    <!-- 钱包管理对话框 -->
-    <el-dialog v-model="walletDialogVisible" title="钱包管理" width="700px">
-      <div v-if="currentUser" class="wallet-info">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="用户">{{ currentUser.username }}</el-descriptions-item>
-          <el-descriptions-item label="当前余额">
-            <span style="color: #f56c6c; font-weight: bold; font-size: 18px;">
-              {{ wallet?.balance || 0 }}
-            </span>
-          </el-descriptions-item>
-          <el-descriptions-item label="累计收入">{{ wallet?.totalEarned || 0 }}</el-descriptions-item>
-          <el-descriptions-item label="累计支出">{{ wallet?.totalSpent || 0 }}</el-descriptions-item>
-        </el-descriptions>
+    <!-- 用户详情对话框 -->
+    <el-dialog v-model="viewDialogVisible" title="用户详情" width="700px">
+      <el-descriptions v-if="currentUser" :column="2" border>
+        <el-descriptions-item label="用户ID" :span="2">{{ currentUser.id }}</el-descriptions-item>
+        <el-descriptions-item label="头像" :span="2">
+          <el-avatar :size="80" :src="currentUser.avatarUrl" />
+        </el-descriptions-item>
+        <el-descriptions-item label="用户名">{{ currentUser.username }}</el-descriptions-item>
+        <el-descriptions-item label="昵称">{{ currentUser.nickname }}</el-descriptions-item>
+        <el-descriptions-item label="手机号">{{ currentUser.phoneNumber || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="邮箱">{{ currentUser.email || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="性别">{{ getGenderLabel(currentUser.gender) }}</el-descriptions-item>
+        <el-descriptions-item label="状态">
+          <el-tag :type="getStatusType(currentUser.status)">
+            {{ getStatusLabel(currentUser.status) }}
+          </el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="梦境数">{{ currentUser.dreamCount || 0 }}</el-descriptions-item>
+        <el-descriptions-item label="粉丝数">{{ currentUser.followerCount || 0 }}</el-descriptions-item>
+        <el-descriptions-item label="关注数">{{ currentUser.followingCount || 0 }}</el-descriptions-item>
+        <el-descriptions-item label="注册时间">{{ formatDateTime(currentUser.createdAt) }}</el-descriptions-item>
+        <el-descriptions-item label="最后登录">{{ formatDateTime(currentUser.lastLoginTime) }}</el-descriptions-item>
+        <el-descriptions-item label="最后登录IP">{{ currentUser.lastLoginIp || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="注册IP">{{ currentUser.registerIp || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="个人简介" :span="2">{{ currentUser.bio || '-' }}</el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
 
-        <el-divider>梦想币操作</el-divider>
-        <el-form :inline="true" :model="coinForm" class="coin-form">
-          <el-form-item label="操作类型">
-            <el-select v-model="coinForm.type" placeholder="请选择">
-              <el-option label="发放" value="grant" />
-              <el-option label="扣除" value="deduct" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="金额">
-            <el-input-number v-model="coinForm.amount" :min="1" :precision="2" />
-          </el-form-item>
-          <el-form-item label="说明">
-            <el-input v-model="coinForm.description" placeholder="操作说明" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleCoinOperation" :loading="coinLoading">
-              确认
-            </el-button>
-          </el-form-item>
-        </el-form>
+    <!-- 状态更新对话框 -->
+    <el-dialog v-model="statusDialogVisible" title="更新用户状态" width="500px">
+      <el-form :model="statusForm" label-width="100px">
+        <el-form-item label="当前状态">
+          <el-tag :type="getStatusType(currentUser?.status)">
+            {{ getStatusLabel(currentUser?.status) }}
+          </el-tag>
+        </el-form-item>
+        <el-form-item label="目标状态">
+          <el-select v-model="statusForm.status" placeholder="请选择" style="width: 100%">
+            <el-option label="正常" value="NORMAL" />
+            <el-option label="禁言" value="MUTED" />
+            <el-option label="封号" value="BANNED" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="原因">
+          <el-input
+            v-model="statusForm.reason"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入操作原因（可选）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="statusDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmUpdateStatus" :loading="statusLoading">确认</el-button>
+      </template>
+    </el-dialog>
 
-        <el-divider>交易记录</el-divider>
-        <el-table :data="transactionList" style="width: 100%" border max-height="300">
-          <el-table-column prop="transactionNo" label="交易号" width="180" show-overflow-tooltip />
-          <el-table-column prop="transactionType" label="类型" width="120">
-            <template #default="{ row }">
-              <el-tag :type="getTxTypeColor(row.transactionType)">
-                {{ getTxTypeLabel(row.transactionType) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="amount" label="金额" width="100">
-            <template #default="{ row }">
-              <span :style="{ color: isIncome(row.transactionType) ? '#67c23a' : '#f56c6c' }">
-                {{ isIncome(row.transactionType) ? '+' : '-' }}{{ row.amount }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column prop="balanceAfter" label="余额后" width="100" />
-          <el-table-column prop="description" label="说明" show-overflow-tooltip />
-          <el-table-column prop="createdAt" label="时间" width="170" />
-        </el-table>
-      </div>
+    <!-- 导出对话框 -->
+    <el-dialog v-model="showExportDialog" title="导出用户数据" width="500px">
+      <el-form :model="exportForm" label-width="100px">
+        <el-form-item label="开始时间">
+          <el-date-picker
+            v-model="exportForm.startTime"
+            type="datetime"
+            placeholder="选择开始时间"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="结束时间">
+          <el-date-picker
+            v-model="exportForm.endTime"
+            type="datetime"
+            placeholder="选择结束时间"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showExportDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleCustomExport" :loading="exportLoading">导出</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Search, Refresh, Wallet, Setting } from '@element-plus/icons-vue'
-import { getUserList, updateUserStatus } from '@/api/user'
-import { getUserWallet, getUserTransactions, grantCoins, deductCoins } from '@/api/wallet'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search, Refresh, View, Setting, Download, ArrowDown } from '@element-plus/icons-vue'
+import { formatDateTime } from '@/utils/format'
+import { getUserList, getUserDetail, updateUserStatus, getUserStats, exportUsers } from '@/api/user'
 
 const loading = ref(false)
-const walletDialogVisible = ref(false)
-const coinLoading = ref(false)
+const viewDialogVisible = ref(false)
+const statusDialogVisible = ref(false)
+const statusLoading = ref(false)
 const currentUser = ref(null)
-const wallet = ref(null)
-const transactionList = ref([])
+const userStats = ref({})
+const showExportDialog = ref(false)
+const exportLoading = ref(false)
+const exportForm = ref({
+  startTime: '',
+  endTime: ''
+})
 
 const queryForm = ref({
   keyword: '',
+  status: null,
   page: 1,
-  size: 10
+  size: 20
 })
 
-const coinForm = ref({
-  type: 'grant',
-  amount: 10,
-  description: ''
+const statusForm = ref({
+  status: '',
+  reason: ''
 })
 
 const total = ref(0)
@@ -174,35 +260,13 @@ function getGenderLabel(gender) {
 }
 
 function getStatusLabel(status) {
-  const map = { 0: '保密', 1: '正常', 2: '禁言', 3: '封号' }
-  return map[status] || '未知'
+  const map = { 'NORMAL': '正常', 'MUTED': '禁言', 'BANNED': '封号' }
+  return map[status] || status || '未知'
 }
 
 function getStatusType(status) {
-  const map = { 0: 'info', 1: 'success', 2: 'warning', 3: 'danger' }
+  const map = { 'NORMAL': 'success', 'MUTED': 'warning', 'BANNED': 'danger' }
   return map[status] || 'info'
-}
-
-function getTxTypeLabel(type) {
-  const map = {
-    'REWARD': '奖励', 'SHARE': '分享收益', 'CONSUME': '消费',
-    'TRANSFER_IN': '转入', 'TRANSFER_OUT': '转出',
-    'ADMIN_GRANT': '管理员发放', 'ADMIN_DEDUCT': '管理员扣除'
-  }
-  return map[type] || type || '未知'
-}
-
-function getTxTypeColor(type) {
-  const map = {
-    'REWARD': 'success', 'SHARE': 'success', 'CONSUME': 'danger',
-    'TRANSFER_IN': 'primary', 'TRANSFER_OUT': 'warning',
-    'ADMIN_GRANT': 'success', 'ADMIN_DEDUCT': 'danger'
-  }
-  return map[type] || 'info'
-}
-
-function isIncome(type) {
-  return ['REWARD', 'SHARE', 'TRANSFER_IN', 'ADMIN_GRANT'].includes(type)
 }
 
 async function handleSearch() {
@@ -225,87 +289,159 @@ async function handleSearch() {
 }
 
 function handleReset() {
-  queryForm.value.keyword = ''
-  queryForm.value.page = 1
+  queryForm.value = {
+    keyword: '',
+    status: null,
+    page: 1,
+    size: 20
+  }
   handleSearch()
 }
 
+async function handleView(row) {
+  try {
+    const res = await getUserDetail(row.id)
+    if (res.data) {
+      currentUser.value = res.data
+      viewDialogVisible.value = true
+    }
+  } catch (e) {
+    console.error(e)
+    currentUser.value = row
+    viewDialogVisible.value = true
+  }
+}
+
 async function handleUpdateStatus(row, status) {
-  try {
-    await updateUserStatus(row.id, status)
-    ElMessage.success('操作成功')
-    handleSearch()
-  } catch (e) {
-    console.error(e)
-  }
-}
-
-async function handleWallet(row) {
   currentUser.value = row
-  walletDialogVisible.value = true
-  await loadWalletData(row.id)
-}
-
-async function loadWalletData(userId) {
-  try {
-    const [walletRes, txRes] = await Promise.all([
-      getUserWallet(userId),
-      getUserTransactions(userId, { page: 0, size: 20 })
-    ])
-    if (walletRes.data) {
-      wallet.value = walletRes.data
-    }
-    if (txRes.data) {
-      transactionList.value = txRes.data.content || []
-    }
-  } catch (e) {
-    console.error(e)
+  statusForm.value = {
+    status: status,
+    reason: ''
   }
+  statusDialogVisible.value = true
 }
 
-async function handleCoinOperation() {
-  if (!coinForm.value.amount) {
-    ElMessage.warning('请填写金额')
+async function confirmUpdateStatus() {
+  if (!statusForm.value.status) {
+    ElMessage.warning('请选择目标状态')
     return
   }
 
-  coinLoading.value = true
+  statusLoading.value = true
   try {
-    if (coinForm.value.type === 'grant') {
-      await grantCoins(currentUser.value.id, coinForm.value)
-    } else {
-      await deductCoins(currentUser.value.id, coinForm.value)
-    }
+    await updateUserStatus(currentUser.value.id, statusForm.value)
     ElMessage.success('操作成功')
-    await loadWalletData(currentUser.value.id)
-    coinForm.value.amount = 10
-    coinForm.value.description = ''
+    statusDialogVisible.value = false
+    await handleSearch()
+    await loadStats()
   } catch (e) {
     console.error(e)
   } finally {
-    coinLoading.value = false
+    statusLoading.value = false
   }
+}
+
+async function loadStats() {
+  try {
+    const res = await getUserStats()
+    if (res.data) {
+      userStats.value = res.data
+    }
+  } catch (e) {
+    console.error(e)
+  }
+}
+
+function handleExport(range) {
+  const now = new Date()
+  let startTime, endTime
+
+  switch (range) {
+    case 'today':
+      startTime = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      endTime = now
+      break
+    case 'week':
+      startTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+      endTime = now
+      break
+    case 'month':
+      startTime = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+      endTime = now
+      break
+  }
+
+  if (startTime && endTime) {
+    doExport(startTime, endTime)
+  }
+}
+
+async function doExport(startTime, endTime) {
+  exportLoading.value = true
+  try {
+    const res = await exportUsers({
+      startTime: startTime.toISOString(),
+      endTime: endTime.toISOString()
+    })
+
+    // 处理文件下载
+    const blob = new Blob([res], { type: 'text/csv;charset=utf-8;' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `users_${formatDateTimeForFile(startTime)}_${formatDateTimeForFile(endTime)}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+
+    ElMessage.success('导出成功')
+  } catch (e) {
+    console.error(e)
+    ElMessage.error('导出失败')
+  } finally {
+    exportLoading.value = false
+    showExportDialog.value = false
+  }
+}
+
+function formatDateTimeForFile(date) {
+  const d = new Date(date)
+  const pad = (n) => n.toString().padStart(2, '0')
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`
+}
+
+async function handleCustomExport() {
+  if (!exportForm.value.startTime || !exportForm.value.endTime) {
+    ElMessage.warning('请选择时间范围')
+    return
+  }
+  await doExport(new Date(exportForm.value.startTime), new Date(exportForm.value.endTime))
 }
 
 onMounted(() => {
   handleSearch()
+  loadStats()
 })
 </script>
 
 <style scoped lang="scss">
 .user-page {
   .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     font-weight: bold;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
   }
 
   .search-form {
     margin-bottom: 20px;
-  }
-
-  .wallet-info {
-    .coin-form {
-      margin-bottom: 20px;
-    }
   }
 }
 </style>

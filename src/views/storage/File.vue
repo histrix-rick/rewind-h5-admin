@@ -68,7 +68,9 @@
           </template>
         </el-table-column>
         <el-table-column prop="uploaderType" label="上传者类型" width="100" />
-        <el-table-column prop="createdAt" label="上传时间" width="180" />
+        <el-table-column label="上传时间" width="180">
+          <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handlePreview(row)">
@@ -98,6 +100,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { formatDateTime } from '@/utils/format'
 import { getFiles, deleteFile, uploadFile } from '@/api/storage'
 
 const loading = ref(false)

@@ -15,10 +15,26 @@ export function getUserDetail(id) {
   })
 }
 
-export function updateUserStatus(id, status) {
+export function updateUserStatus(id, data) {
   return adminRequest({
     url: `/admin/user/${id}/status`,
     method: 'put',
-    params: { status }
+    data
+  })
+}
+
+export function getUserStats() {
+  return adminRequest({
+    url: '/admin/user/stats',
+    method: 'get'
+  })
+}
+
+export function exportUsers(params) {
+  return adminRequest({
+    url: '/admin/user/export',
+    method: 'get',
+    params,
+    responseType: 'blob'
   })
 }
