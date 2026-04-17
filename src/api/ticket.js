@@ -70,12 +70,12 @@ export const addTicketReply = (id, data) => {
   return adminRequest({
     url: `/admin/ticket/${id}/reply`,
     method: 'post',
-    params: {
+    data: {
       replyerId: data.replyerId,
       replyerName: data.replyerName,
-      isAdmin: data.isAdmin !== false
-    },
-    data: data.content
+      isAdmin: data.isAdmin !== false,
+      content: data.content
+    }
   })
 }
 

@@ -5,21 +5,6 @@
         <div class="card-header">
           <span>评论管理</span>
           <div class="header-actions">
-            <el-dropdown trigger="click">
-              <el-button type="success">
-                <el-icon><Download /></el-icon>
-                导出数据
-                <el-icon class="el-icon--right"><arrow-down /></el-icon>
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item @click="handleExport('today')">今天</el-dropdown-item>
-                  <el-dropdown-item @click="handleExport('week')">最近7天</el-dropdown-item>
-                  <el-dropdown-item @click="handleExport('month')">最近30天</el-dropdown-item>
-                  <el-dropdown-item @click="showExportDialog = true">自定义时间范围</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
             <el-button type="primary" link @click="loadStats">
               <el-icon><Refresh /></el-icon>
               刷新统计
@@ -113,7 +98,6 @@
       />
     </el-card>
 
-    <!-- 查看详情对话框 -->
     <el-dialog v-model="viewDialogVisible" title="评论详情" width="700px">
       <el-descriptions v-if="currentComment" :column="2" border>
         <el-descriptions-item label="评论ID" :span="2">{{ currentComment.id }}</el-descriptions-item>
@@ -134,33 +118,7 @@
         </el-descriptions-item>
         <el-descriptions-item label="创建时间" :span="2">{{ formatDateTime(currentComment.createdAt) }}</el-descriptions-item>
         <el-descriptions-item label="更新时间" :span="2">{{ formatDateTime(currentComment.updatedAt) }}</el-descriptions-item>
-      </el-descriptions-item>
-    </el-dialog>
-
-    <!-- 导出对话框 -->
-    <el-dialog v-model="showExportDialog" title="导出评论数据" width="500px">
-      <el-form :model="exportForm" label-width="100px">
-        <el-form-item label="开始时间">
-          <el-date-picker
-            v-model="exportForm.startTime"
-            type="datetime"
-            placeholder="选择开始时间"
-            style="width: 100%"
-          />
-        </el-form-item>
-        <el-form-item label="结束时间">
-          <el-date-picker
-            v-model="exportForm.endTime"
-            type="datetime"
-            placeholder="选择结束时间"
-            style="width: 100%"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showExportDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleCustomExport" :loading="exportLoading">导出</el-button>
-      </template>
+      </el-descriptions>
     </el-dialog>
   </div>
 </template>
@@ -168,20 +126,14 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Refresh, View, Delete, Download, ArrowDown } from '@element-plus/icons-vue'
+import { Search, Refresh, View, Delete } from '@element-plus/icons-vue'
 import { formatDateTime } from '@/utils/format'
-import { getCommentList, getCommentDetail, deleteComment, restoreComment, getCommentStats, exportComments } from '@/api/comment'
+import { getCommentList, getCommentDetail, deleteComment, restoreComment, getCommentStats } from '@/api/comment'
 
 const loading = ref(false)
 const viewDialogVisible = ref(false)
 const currentComment = ref(null)
 const commentStats = ref({})
-const showExportDialog = ref(false)
-const exportLoading = ref(false)
-const exportForm = ref({
-  startTime: '',
-  endTime: ''
-})
 
 const queryForm = ref({
   keyword: '',
@@ -280,73 +232,6 @@ async function loadStats() {
   } catch (e) {
     console.error(e)
   }
-}
-
-function handleExport(range) {
-  const now = new Date()
-  let startTime, endTime
-
-  switch (range) {
-    case 'today':
-      startTime = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-      endTime = now
-      break
-    case 'week':
-      startTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      endTime = now
-      break
-    case 'month':
-      startTime = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-      endTime = now
-      break
-  }
-
-  if (startTime && endTime) {
-    doExport(startTime, endTime)
-  }
-}
-
-async function doExport(startTime, endTime) {
-  exportLoading.value = true
-  try {
-    const res = await exportComments({
-      startTime: startTime.toISOString(),
-      endTime: endTime.toISOString()
-    })
-
-    // 处理文件下载
-    const blob = new Blob([res], { type: 'text/csv;charset=utf-8;' })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `comments_${formatDateTimeForFile(startTime)}_${formatDateTimeForFile(endTime)}.csv`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    window.URL.revokeObjectURL(url)
-
-    ElMessage.success('导出成功')
-  } catch (e) {
-    console.error(e)
-    ElMessage.error('导出失败')
-  } finally {
-    exportLoading.value = false
-    showExportDialog.value = false
-  }
-}
-
-function formatDateTimeForFile(date) {
-  const d = new Date(date)
-  const pad = (n) => n.toString().padStart(2, '0')
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`
-}
-
-async function handleCustomExport() {
-  if (!exportForm.value.startTime || !exportForm.value.endTime) {
-    ElMessage.warning('请选择时间范围')
-    return
-  }
-  await doExport(new Date(exportForm.value.startTime), new Date(exportForm.value.endTime))
 }
 
 onMounted(() => {

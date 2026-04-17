@@ -17,6 +17,9 @@
         <el-tab-pane label="推送配置" name="push">
           <PushConfig />
         </el-tab-pane>
+        <el-tab-pane label="短信配置" name="sms">
+          <SmsConfig />
+        </el-tab-pane>
       </el-tabs>
     </el-card>
   </div>
@@ -29,6 +32,7 @@ import ContentConfig from './Content.vue'
 import SocialConfig from './Social.vue'
 import FinanceConfig from './Finance.vue'
 import PushConfig from './Push.vue'
+import SmsConfig from './Sms.vue'
 
 const activeTab = ref('basic')
 </script>
